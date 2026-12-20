@@ -1,0 +1,18 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>GOG fixture</title></head>
+<body>
+  <button class="cart-button" id="add">Add to cart</button>
+  <a id="checkout" class="hidden" style="display:none" href="#">Go to checkout</a>
+  <script>
+    document.getElementById('add').addEventListener('click', () => {
+      const a = document.getElementById('checkout');
+      a.style.display = 'inline-block';
+    });
+    document.getElementById('checkout').addEventListener('click', (e) => {
+      e.preventDefault();
+      document.body.appendChild(Object.assign(document.createElement('p'), { textContent: 'Checkout page' }));
+      document.title = 'checkout';
+    });
+    document.title = 'ready';
+  </script>
+</body></html>

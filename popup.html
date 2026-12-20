@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <title>Free Games Claim</title>
+  <style>
+    body { width: 250px; margin: 0; padding: 12px; font-family: system-ui, sans-serif; }
+    h1 { font-size: 14px; margin: 0 0 10px; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    button {
+      padding: 10px 8px; font-size: 13px; border-radius: 8px; cursor: pointer;
+      border: 1px solid #8884; background: #8881; color: inherit;
+    }
+    button.all { grid-column: 1 / -1; font-weight: 600; }
+    button:disabled { opacity: .5; cursor: default; }
+    #status {
+      margin-top: 10px; font-size: 11px; white-space: pre-wrap;
+      max-height: 170px; overflow: auto; line-height: 1.35;
+    }
+  </style>
+</head>
+<body>
+  <h1>Free Games Claim</h1>
+  <div class="grid">
+    <button id="btn-epic" data-store="epic">Epic Games</button>
+    <button id="btn-gog" data-store="gog">GOG</button>
+    <button id="btn-steam" data-store="steam">Steam</button>
+    <button id="btn-all" class="all" data-store="all">Claim All</button>
+  </div>
+  <div id="status">Siap.</div>
+  <script src="popup.js"></script>
+</body>
+</html>

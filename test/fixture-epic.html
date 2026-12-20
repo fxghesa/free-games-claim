@@ -1,0 +1,23 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Epic fixture</title>
+<style>
+  body { font-family: sans-serif; }
+  .modal { position: fixed; inset: 0; background: #0006; }
+  .hidden { display: none; }
+</style></head>
+<body>
+  <h1>Free game fixture</h1>
+  <button id="get">Get</button>
+  <div id="modal" class="modal hidden">
+    <button id="place">Place Order</button>
+  </div>
+  <script>
+    const modal = document.getElementById('modal');
+    document.getElementById('get').addEventListener('click', () => modal.classList.remove('hidden'));
+    document.getElementById('place').addEventListener('click', () => {
+      modal.classList.add('hidden');
+      document.body.appendChild(Object.assign(document.createElement('p'), { textContent: 'In your library' }));
+    });
+    document.title = 'ready';
+  </script>
+</body></html>
