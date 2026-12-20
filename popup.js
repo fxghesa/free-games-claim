@@ -17,13 +17,21 @@ chrome.storage.onChanged.addListener((changes) => {
   if (changes.fgc_status) render(changes.fgc_status.newValue);
 });
 
-buttons.forEach((b) => {
-  b.addEventListener('click', () => {
-    statusEl.textContent = 'Mulai...';
-    chrome.runtime.sendMessage({ type: 'fgc-claim', store: b.dataset.store }, (res) => {
-      if (res && res.ok === false) {
-        statusEl.textContent = res.reason === 'busy' ? 'Masih ada proses yang jalan.' : 'Gagal mulai.';
-      }
-    });
+function start(store) {
+  statusEl.textContent = 'Mulai...';
+  chrome.runtime.sendMessage({ type: 'fgc-claim', store }, (res) => {
+    if (res && res.ok === false) {
+      statusEl.textContent = res.reason === 'busy' ? 'Masih ada proses yang jalan.' : 'Gagal mulai.';
+    }
   });
+}
+
+buttons.forEach((b) => {
+  b.addEventListener('click', () => start(b.dataset.store));
 });
+
+// Dipakai untuk memicu dari luar tanpa klik: buka popup.html?auto=epic|gog|steam|all
+const auto = new URLSearchParams(location.search).get('auto');
+if (auto && ['epic', 'gog', 'steam', 'all'].includes(auto)) {
+  setTimeout(() => start(auto), 300);
+}
