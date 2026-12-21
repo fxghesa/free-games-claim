@@ -32,7 +32,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 async function runJob(store) {
   job = { running: true, lines: [] };
   save();
-  log('Mulai: ' + store);
+  log('Starting: ' + store);
   try {
     const targets = store === 'all' ? ['epic', 'gog', 'steam', 'indiegala'] : [store];
     for (const t of targets) {
@@ -48,7 +48,7 @@ async function runJob(store) {
   } finally {
     job.running = false;
     save();
-    log('Selesai.');
+    log('Done.');
   }
 }
 
@@ -111,7 +111,7 @@ function pickEpicSlug(e) {
 // ---------- Epic ----------
 
 async function claimEpicStore() {
-  log('Epic: ambil daftar game gratis...');
+  log('Epic: fetching free games...');
   const res = await fetch(
     'https://store-site-backend-static.ak.epicgames.com/freeGamesPromotions?locale=en-US&country=ID&allowCountries=ID'
   );
@@ -119,13 +119,13 @@ async function claimEpicStore() {
   const els = (((j.data || {}).Catalog || {}).searchStore || {}).elements || [];
   const free = els.filter((e) => ((e.promotions || {}).promotionalOffers || []).length > 0);
   if (!free.length) {
-    log('Epic: tidak ada game gratis aktif.');
+    log('Epic: no active free games.');
     return;
   }
   for (const e of free) {
     const slug = pickEpicSlug(e);
     if (!slug) {
-      log('Epic: lewati ' + (e.title || '?') + ' (slug kosong)');
+      log('Epic: skipping ' + (e.title || '?') + ' (empty slug)');
       continue;
     }
     const url = 'https://store.epicgames.com/en-US/p/' + slug;
@@ -161,14 +161,14 @@ function parseSteamResults(html) {
 }
 
 async function claimSteamStore() {
-  log('Steam: cari free-to-keep (-100%)...');
+  log('Steam: looking for free-to-keep (-100%)...');
   const res = await fetch(
     'https://store.steampowered.com/search/results/?query&start=0&count=50&maxprice=free&specials=1&infinite=1&cc=ID&l=indonesian'
   );
   const j = await res.json();
   const items = parseSteamResults(j.results_html || '');
   if (!items.length) {
-    log('Steam: tidak ada free-to-keep aktif.');
+    log('Steam: no active free-to-keep.');
     return;
   }
   for (const it of items) {
@@ -245,10 +245,10 @@ async function gogGiveaways() {
 }
 
 async function claimGogStore() {
-  log('GOG: cek giveaway (100% off)...');
+  log('GOG: checking giveaways (100% off)...');
   const items = await gogGiveaways();
   if (!items.length) {
-    log('GOG: tidak ada giveaway aktif (katalog free permanen tidak diklaim massal).');
+    log('GOG: no active giveaways (permanent free catalog is not mass-claimed).');
     return;
   }
   for (const it of items) {
@@ -288,10 +288,10 @@ async function indiegalaItems() {
 }
 
 async function claimIndiegalaStore() {
-  log('IndieGala: ambil daftar freebies...');
+  log('IndieGala: fetching freebies...');
   const items = await indiegalaItems();
   if (!items.length) {
-    log('IndieGala: tidak ada freebie aktif.');
+    log('IndieGala: no active freebies.');
     return;
   }
   for (const it of items) {

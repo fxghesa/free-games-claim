@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Free Games Claim",
   "version": "0.1.0",
-  "description": "Klaim game gratis Epic Games Store, GOG, Steam, dan IndieGala dengan sekali klik.",
+  "description": "Claim free games on Epic Games Store, GOG, Steam, and IndieGala with one click.",
   "permissions": ["tabs", "scripting", "storage"],
   "host_permissions": [
     "https://store.epicgames.com/*",

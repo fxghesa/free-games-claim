@@ -1,48 +1,48 @@
 # Free Games Claim
 
-Ekstensi Chrome/Chromium (MV3) untuk mengklaim game gratis di Epic Games Store, GOG, Steam, dan IndieGala dengan sekali klik. Popup punya 5 tombol: **Epic Games**, **GOG**, **Steam**, **IndieGala**, dan **Claim All**.
+Chrome/Chromium (MV3) extension to claim free games on Epic Games Store, GOG, Steam, and IndieGala with one click. The popup has 5 buttons: **Epic Games**, **GOG**, **Steam**, **IndieGala**, and **Claim All**.
 
-Semua aksi jalan di browser kamu sendiri pakai sesi login yang sudah ada. Ekstensi tidak menyimpan password, cookie, atau token, dan tidak menghubungi server lain selain domain toko dan API publiknya.
+Everything runs in your own browser using your existing login sessions. The extension stores no password, cookie, or token, and contacts no server other than the store domains and their public APIs.
 
-## Isi folder
+## Contents
 
-- `manifest.json` — MV3. Permissions: `tabs`, `scripting`, `storage`. Host permissions dibatasi ke `store.epicgames.com`, `store-site-backend-static.ak.epicgames.com`, `www.gog.com`, `catalog.gog.com`, `store.steampowered.com`, `freebies.indiegala.com`, `www.indiegala.com`.
-- `popup.html` + `popup.js` — 5 tombol dan area log status. Log diambil dari `chrome.storage.local` (`fgc_status`), jadi tetap kebaca walaupun popup ditutup lalu dibuka lagi.
-- `background.js` — service worker. Ambil daftar kandidat dari API publik, buka tab tersembunyi per game, terus kirim perintah ke content script. Gagal di satu game tidak menghentikan yang lain.
-- `claim-page.js` — content script yang dipasang di halaman toko. Berisi logika klik per toko dan diekspos ke `window.__fgc` supaya bisa dites di fixture.
-- `test/fixture-*.html` — tiruan DOM untuk tiap toko buat ngetes logika `claim-page.js` tanpa jaringan.
+- `manifest.json` — MV3. Permissions: `tabs`, `scripting`, `storage`. Host permissions are limited to `store.epicgames.com`, `store-site-backend-static.ak.epicgames.com`, `www.gog.com`, `catalog.gog.com`, `store.steampowered.com`, `freebies.indiegala.com`, `www.indiegala.com`.
+- `popup.html` + `popup.js` — 5 buttons and a status log area. The log is read from `chrome.storage.local` (`fgc_status`), so it is still there after the popup is closed and reopened.
+- `background.js` — service worker. Fetches candidate lists from the public APIs, opens a hidden tab per game, then messages the content script. A failure on one game does not stop the rest.
+- `claim-page.js` — content script injected into the store pages. Holds the per-store click logic and is exposed on `window.__fgc` so it can be tested against fixtures.
+- `test/fixture-*.html` — DOM mocks for each store to test `claim-page.js` logic without network access.
 
-## Cara kerja per toko
+## Per-store mechanics
 
-- **Epic**: ambil `freeGamesPromotions` API (`store-site-backend-static.ak.epicgames.com`), saring yang `promotionalOffers`-nya aktif. Tiap game dibuka di tab background di `store.epicgames.com/en-US/p/<slug>`, content script cari tombol `Get` lalu tombol konfirmasi `Place Order` di dialog. Kalau halaman sudah menunjukkan `In your library`, dianggap sudah punya.
-- **Steam**: ambil hasil `search/results/?maxprice=free&specials=1&infinite=1`, saring diskon `-100%`. Tiap app dibuka di `store.steampowered.com/app/<id>/`, lalu form `freelicense/addfreelicense` di-submit pakai `fetch` dengan `credentials: 'include'`. Status dicek balik lewat `dynamicstore/userdata`: `already` kalau sudah punya, `claimed` kalau berhasil, `need-login` kalau POST dilempar ke halaman login, `submitted` cuma kalau kepemilikan belum bisa dipastikan. Background me-reload tab sekali lalu cek ulang.
-- **GOG**: pakai `catalog.gog.com` untuk nyari giveaway aktif (harga normal > 0 dan final 0). Katalog free permanen (128 item non-demo) sengaja tidak diklaim massal. Alur `Add to cart` → `Go to checkout` → tombol bayar/konfirmasi diklik bertahap dengan heuristik teks.
-- **IndieGala**: ambil daftar freebie dari `freebies.indiegala.com`, tiap game dibuka di tab, content script ambil `gala_page_id` + CSRF token dari halaman, lalu POST ke `/developers/ajax/add-to-library/<id>/<slug>/freebies` (same-origin, jadi cookie sesi ikut). Balasan `status: ok` jadi `claimed`, `added` jadi `already`, `login`/`auth` jadi `need-login`. Fallback: klik tombol `ADD TO LIBRARY`.
-- **Claim All**: jalan berurutan Epic, GOG, Steam, IndieGala dalam satu job. Kalau masih ada job jalan, klik ditolak dengan pesan "Masih ada proses yang jalan."
+- **Epic**: reads the `freeGamesPromotions` API (`store-site-backend-static.ak.epicgames.com`) and keeps entries with an active `promotionalOffers`. Each game is opened in a background tab at `store.epicgames.com/en-US/p/<slug>`; the content script looks for the `Get` button and then the `Place Order` confirm button in the dialog. If the page already shows `In your library`, the game is treated as owned.
+- **Steam**: reads `search/results/?maxprice=free&specials=1&infinite=1` and keeps rows with a `-100%` discount. Each app is opened at `store.steampowered.com/app/<id>/`, then the `freelicense/addfreelicense` form is submitted via `fetch` with `credentials: 'include'`. Ownership is verified through `dynamicstore/userdata`: `already` if owned before, `claimed` if it shows up after, `need-login` if the POST lands on the login page, `submitted` only when ownership could not be confirmed. The background reloads the tab once and re-checks.
+- **GOG**: uses `catalog.gog.com` to find active giveaways (base price > 0 and final 0). Permanent free catalog items (128 non-demo entries) are intentionally not mass-claimed. The `Add to cart` → `Go to checkout` → pay/confirm click path is a text-based heuristic.
+- **IndieGala**: reads the freebie list from `freebies.indiegala.com`, opens each game in a tab; the content script grabs `gala_page_id` + CSRF token from the page and POSTs to `/developers/ajax/add-to-library/<id>/<slug>/freebies` (same-origin, so the session cookie is sent). Response `status: ok` maps to `claimed`, `added` to `already`, `login`/`auth` to `need-login`. Fallback: click the `ADD TO LIBRARY` button.
+- **Claim All**: runs Epic, GOG, Steam, IndieGala in order within one job. While a job is running, new clicks are rejected with "A job is already running."
 
-## Pasang
+## Install
 
-1. Buka `chrome://extensions`.
-2. Nyalakan **Developer mode**.
-3. Klik **Load unpacked**, pilih folder hasil clone repo ini (`free-games-claim`).
-4. Pastikan sudah login di toko yang mau dipakai di Chrome tersebut.
-5. Klik ikon ekstensi, pilih **Epic Games**, **GOG**, **Steam**, **IndieGala**, atau **Claim All**.
-6. Tab akan terbuka dan tertutup sendiri saat memproses. Buka popup lagi buat lihat log terakhir.
-7. Setiap habis ubah file, klik tombol reload di kartu ekstensi di `chrome://extensions`.
+1. Open `chrome://extensions`.
+2. Enable **Developer mode**.
+3. Click **Load unpacked** and pick the cloned repo folder (`free-games-claim`).
+4. Make sure you are logged in to the stores you want to use in that Chrome profile.
+5. Click the extension icon, then choose **Epic Games**, **GOG**, **Steam**, **IndieGala**, or **Claim All**.
+6. Tabs open and close themselves while processing. Reopen the popup to see the latest log.
+7. After editing any file, click the reload button on the extension card in `chrome://extensions`.
 
-## Batasan yang perlu diketahui
+## Known limitations
 
-- Ini otomasi berbasis teks tombol di halaman toko. Kalau Epic/GOG/Steam mengubah DOM atau label, selector di `claim-page.js` bisa perlu disesuaikan. Logika baru dites terhadap fixture, belum terhadap sesi login sungguhan.
-- Proses checkout GOG (cart → checkout → konfirmasi) adalah heuristik paling rapuh. Kalau berhenti di tengah, log bakal nunjukin status terakhir.
-- CAPTCHA, verifikasi 2FA, atau halaman login yang muncul di tengah jalan tidak bisa dilewati otomatis; log akan menunjukkan `no-button` atau `no-form`.
-- Tab diproses non-aktif satu per satu, jadi Claim All dengan banyak kandidat bisa butuh waktu.
-- Tidak ada jadwal otomatis di ekstensi ini. Penjadwalan tetap dari cron di Pi yang sudah jalan.
+- This is text-based automation on the store pages. If Epic/GOG/Steam change their DOM or labels, the selectors in `claim-page.js` may need adjusting.
+- The GOG checkout flow (cart → checkout → confirm) is the most fragile heuristic. If it stops halfway, the log shows the last status.
+- CAPTCHA, 2FA prompts, or login pages appearing mid-flow cannot be bypassed automatically; the log will show `no-button` or `no-form`.
+- Tabs are processed one at a time in the background, so Claim All with many candidates can take a while.
+- The extension has no built-in scheduling. An external cron can call the auto trigger URL (see below).
 
-## Trigger dari luar (tanpa klik)
+## External trigger (no click)
 
-- Buka `popup.html?auto=epic|gog|steam|indiegala|all` di tab Chrome, misalnya:
+- Open `popup.html?auto=epic|gog|steam|indiegala|all` in a Chrome tab, for example:
   `chromium --profile-directory="Profile 1" "chrome-extension://<id>/popup.html?auto=all"`
-  Job langsung jalan tanpa klik.
-- Setelah job selesai, tab itu menutup sendiri. Penandanya `fgc_last_closed` di `chrome.storage.local`.
-- `popup.html?reload=1` reload ekstensi (habis ubah manifest/background), `popup.html?closepopups=1` menutup tab-tab popup yang nyangkut.
-- `popup.html?auto=...` cuma dipakai untuk trigger otomatis; popup dari ikon tetap normal.
+  The job starts without any clicks.
+- When the job finishes, that tab closes itself. The marker for this is `fgc_last_closed` in `chrome.storage.local`.
+- `popup.html?reload=1` reloads the extension (after changing manifest/background); `popup.html?closepopups=1` closes leftover popup tabs.
+- `popup.html?auto=...` is only for automated triggering; the popup opened from the toolbar icon behaves normally.

@@ -19,16 +19,16 @@ function closeThisTab() {
 
 function render(s) {
   if (!s) {
-    statusEl.textContent = 'Siap.';
+    statusEl.textContent = 'Ready.';
     buttons.forEach((b) => { b.disabled = false; });
     return;
   }
   buttons.forEach((b) => { b.disabled = !!s.running; });
-  statusEl.textContent = (s.lines || []).join('\n') || (s.running ? 'Jalan...' : 'Siap.');
+  statusEl.textContent = (s.lines || []).join('\n') || (s.running ? 'Running...' : 'Ready.');
   statusEl.scrollTop = statusEl.scrollHeight;
 
-  // Mode auto: setelah job kelar (Selesai.), tutup tab popup ini sendiri.
-  if (autoMode && armed && !s.running && (s.lines || []).includes('Selesai.')) {
+  // Auto mode: once the job is done (Done.), close this popup tab itself.
+  if (autoMode && armed && !s.running && (s.lines || []).includes('Done.')) {
     armed = false;
     setTimeout(closeThisTab, 600);
   }
@@ -40,11 +40,11 @@ chrome.storage.onChanged.addListener((changes) => {
 });
 
 function start(store) {
-  statusEl.textContent = 'Mulai...';
+  statusEl.textContent = 'Starting...';
   chrome.runtime.sendMessage({ type: 'fgc-claim', store }, (res) => {
     if (autoMode && res && res.ok) armed = true;
     if (res && res.ok === false) {
-      statusEl.textContent = res.reason === 'busy' ? 'Masih ada proses yang jalan.' : 'Gagal mulai.';
+      statusEl.textContent = res.reason === 'busy' ? 'A job is already running.' : 'Failed to start.';
     }
   });
 }
@@ -53,12 +53,12 @@ buttons.forEach((b) => {
   b.addEventListener('click', () => start(b.dataset.store));
 });
 
-// Dipakai untuk memicu dari luar tanpa klik: buka popup.html?auto=epic|gog|steam|indiegala|all
+// Used to trigger from outside without a click: open popup.html?auto=epic|gog|steam|indiegala|all
 if (autoMode) {
   setTimeout(() => start(autoParam), 300);
 }
 
-// ?closepopups=1 -> tutup semua tab popup.html (bersih-bersih tab lama)
+// ?closepopups=1 -> close all leftover popup.html tabs
 if (new URLSearchParams(location.search).get('closepopups') === '1') {
   chrome.tabs.query({}, (list) => {
     const mine = chrome.runtime.getURL('popup.html');
@@ -68,7 +68,7 @@ if (new URLSearchParams(location.search).get('closepopups') === '1') {
   });
 }
 
-// ?reload=1 -> reload ekstensi (perlu setelah manifest/background berubah)
+// ?reload=1 -> reload the extension (needed after manifest/background changes)
 if (new URLSearchParams(location.search).get('reload') === '1') {
   setTimeout(() => chrome.runtime.reload(), 100);
 }
