@@ -21,10 +21,22 @@
     return null;
   }
 
+  // True when the page shows a visible "sign in / log in" control (i.e. we are logged out).
+  function pageNeedsLogin() {
+    const nodes = document.querySelectorAll('a, button, [role="button"], input[type="submit"]');
+    for (const el of nodes) {
+      if (!visible(el)) continue;
+      const label = norm(el.innerText || el.value || el.getAttribute('aria-label') || '');
+      if (/^(sign in|sign-in|log in|login|masuk|masuk ke akun)$/i.test(label)) return true;
+    }
+    return false;
+  }
+
   // ---------- Epic ----------
   async function epicClaim() {
     const body = document.body ? document.body.innerText || '' : '';
     if (/in your library|in library|dimiliki|di pustaka/i.test(body)) return { status: 'already' };
+    if (pageNeedsLogin()) return { status: 'need-login' };
 
     const cta = findButton(/^(get|get for free|dapatkan|ambil|klaim|add to library)$/i);
     if (!cta) return { status: 'no-button' };
@@ -82,6 +94,8 @@
       return { status: 'already' };
     }
 
+    if (pageNeedsLogin()) return { status: 'need-login' };
+
     if (!form) {
       const add = findButton(/^(add to account|tambahkan ke akun)$/i);
       if (add) {
@@ -137,6 +151,7 @@
 
     // Product page
     if (/in your library|owned|in library/i.test(body)) return { status: 'already' };
+    if (pageNeedsLogin()) return { status: 'need-login' };
     const add = findButton(/^(add to cart|add to library|claim|klaim|get it free|tambahkan ke keranjang)$/i);
     if (!add) return { status: 'no-button' };
     add.click();

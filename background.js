@@ -140,6 +140,10 @@ async function claimEpicStore() {
       return r;
     });
     log('Epic: ' + (e.title || slug) + ' -> ' + ((out && out.status) || 'no-response'));
+    if (out && out.status === 'need-login') {
+      log('WARNING: Epic: not logged in. Sign in in this browser, then run again.');
+      return;
+    }
   }
 }
 
@@ -186,6 +190,10 @@ async function claimSteamStore() {
       return r;
     });
     log('Steam: ' + it.title + ' -> ' + ((out && out.status) || 'no-response'));
+    if (out && out.status === 'need-login') {
+      log('WARNING: Steam: not logged in. Sign in in this browser, then run again.');
+      return;
+    }
   }
 }
 
@@ -256,6 +264,10 @@ async function claimGogStore() {
       return await sendToTab(tabId, { type: 'fgc', store: 'gog' });
     });
     log('GOG: ' + it.title + ' -> ' + ((out && out.status) || 'no-response'));
+    if (out && out.status === 'need-login') {
+      log('WARNING: GOG: not logged in. Sign in in this browser, then run again.');
+      return;
+    }
   }
 }
 
@@ -299,5 +311,9 @@ async function claimIndiegalaStore() {
       return await sendToTab(tabId, { type: 'fgc', store: 'indiegala' });
     });
     log('IndieGala: ' + it.title + ' -> ' + ((out && out.status) || 'no-response'));
+    if (out && out.status === 'need-login') {
+      log('WARNING: IndieGala: not logged in. Sign in in this browser, then run again.');
+      return;
+    }
   }
 }

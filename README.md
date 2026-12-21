@@ -32,6 +32,7 @@ Everything runs in your own browser using your existing login sessions. The exte
 
 ## Known limitations
 
+- If a store is not logged in (the page shows a visible `Sign in` / `Log in` control), the claim stops with `need-login` and the log prints `WARNING: <Store>: not logged in. Sign in in this browser, then run again.` The remaining items for that store are skipped until you sign in.
 - This is text-based automation on the store pages. If Epic/GOG/Steam change their DOM or labels, the selectors in `claim-page.js` may need adjusting.
 - The GOG checkout flow (cart → checkout → confirm) is the most fragile heuristic. If it stops halfway, the log shows the last status.
 - CAPTCHA, 2FA prompts, or login pages appearing mid-flow cannot be bypassed automatically; the log will show `no-button` or `no-form`.
