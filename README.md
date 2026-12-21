@@ -37,3 +37,12 @@ Semua aksi jalan di browser kamu sendiri pakai sesi login yang sudah ada. Eksten
 - CAPTCHA, verifikasi 2FA, atau halaman login yang muncul di tengah jalan tidak bisa dilewati otomatis; log akan menunjukkan `no-button` atau `no-form`.
 - Tab diproses non-aktif satu per satu, jadi Claim All dengan banyak kandidat bisa butuh waktu.
 - Tidak ada jadwal otomatis di ekstensi ini. Penjadwalan tetap dari cron di Pi yang sudah jalan.
+
+## Trigger dari luar (tanpa klik)
+
+- Buka `popup.html?auto=epic|gog|steam|indiegala|all` di tab Chrome, misalnya:
+  `chromium --profile-directory="Profile 1" "chrome-extension://<id>/popup.html?auto=all"`
+  Job langsung jalan tanpa klik.
+- Setelah job selesai, tab itu menutup sendiri. Penandanya `fgc_last_closed` di `chrome.storage.local`.
+- `popup.html?reload=1` reload ekstensi (habis ubah manifest/background), `popup.html?closepopups=1` menutup tab-tab popup yang nyangkut.
+- `popup.html?auto=...` cuma dipakai untuk trigger otomatis; popup dari ikon tetap normal.
