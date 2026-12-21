@@ -30,8 +30,13 @@ buttons.forEach((b) => {
   b.addEventListener('click', () => start(b.dataset.store));
 });
 
-// Dipakai untuk memicu dari luar tanpa klik: buka popup.html?auto=epic|gog|steam|all
+// Dipakai untuk memicu dari luar tanpa klik: buka popup.html?auto=epic|gog|steam|indiegala|all
 const auto = new URLSearchParams(location.search).get('auto');
-if (auto && ['epic', 'gog', 'steam', 'all'].includes(auto)) {
+if (auto && ['epic', 'gog', 'steam', 'indiegala', 'all'].includes(auto)) {
   setTimeout(() => start(auto), 300);
+}
+
+// ?reload=1 -> reload ekstensi (perlu setelah manifest/background berubah)
+if (new URLSearchParams(location.search).get('reload') === '1') {
+  setTimeout(() => chrome.runtime.reload(), 100);
 }

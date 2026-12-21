@@ -2,14 +2,16 @@
   "manifest_version": 3,
   "name": "Free Games Claim",
   "version": "0.1.0",
-  "description": "Klaim game gratis Epic Games Store, GOG, dan Steam dengan sekali klik.",
+  "description": "Klaim game gratis Epic Games Store, GOG, Steam, dan IndieGala dengan sekali klik.",
   "permissions": ["tabs", "scripting", "storage"],
   "host_permissions": [
     "https://store.epicgames.com/*",
     "https://store-site-backend-static.ak.epicgames.com/*",
     "https://www.gog.com/*",
     "https://catalog.gog.com/*",
-    "https://store.steampowered.com/*"
+    "https://store.steampowered.com/*",
+    "https://freebies.indiegala.com/*",
+    "https://www.indiegala.com/*"
   ],
   "background": { "service_worker": "background.js" },
   "action": { "default_popup": "popup.html", "default_title": "Free Games Claim" },
@@ -18,7 +20,8 @@
       "matches": [
         "https://store.epicgames.com/*",
         "https://www.gog.com/*",
-        "https://store.steampowered.com/*"
+        "https://store.steampowered.com/*",
+        "https://freebies.indiegala.com/*"
       ],
       "js": ["claim-page.js"],
       "run_at": "document_idle",

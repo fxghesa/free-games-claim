@@ -149,12 +149,57 @@
     return { status: 'added-to-cart' };
   }
 
-  window.__fgc = { epicClaim, steamClaim, gogClaim };
+  // ---------- IndieGala ----------
+  async function indiegalaClaim() {
+    const htmlText = document.documentElement ? document.documentElement.innerHTML : '';
+    const idM = htmlText.match(/dataToSend\.(?:gala_page_)?id\s*=\s*'([^']+)'/);
+    const csrfM = htmlText.match(/<input name="csrfmiddlewaretoken"[^>]*value="([^"]+)"/);
+    const slug = location.pathname.replace(/\//g, '');
+    if (!idM || !csrfM || !slug) return { status: 'no-id' };
+
+    try {
+      const url = location.origin + '/developers/ajax/add-to-library/'
+        + encodeURIComponent(idM[1]) + '/' + encodeURIComponent(slug) + '/freebies';
+      const res = await fetch(url, {
+        method: 'POST',
+        credentials: 'include',
+        headers: {
+          'content-type': 'application/json',
+          'X-CSRFToken': csrfM[1],
+          'X-CSRF-Token': csrfM[1],
+        },
+      });
+      if (res.ok) {
+        let j = null;
+        try { j = await res.json(); } catch (e) { j = null; }
+        const st = j && j.status;
+        if (st === 'ok') return { status: 'claimed' };
+        if (st === 'added') return { status: 'already' };
+        if (st === 'login' || st === 'auth') return { status: 'need-login' };
+        if (st) return { status: 'status:' + st };
+      }
+    } catch (e) { /* fall through to click fallback */ }
+
+    if (/loginRedirect/i.test(htmlText)) return { status: 'need-login' };
+    const btn = findButton(/^add to library$/i);
+    if (btn) {
+      btn.click();
+      await sleep(1500);
+      return { status: 'clicked' };
+    }
+    return { status: 'failed' };
+  }
+
+  window.__fgc = { epicClaim, steamClaim, gogClaim, indiegalaClaim };
 
   if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage) {
     chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       if (!msg || msg.type !== 'fgc') return;
-      const fn = msg.store === 'epic' ? epicClaim : msg.store === 'steam' ? steamClaim : msg.store === 'gog' ? gogClaim : null;
+      const fn = msg.store === 'epic' ? epicClaim
+        : msg.store === 'steam' ? steamClaim
+        : msg.store === 'gog' ? gogClaim
+        : msg.store === 'indiegala' ? indiegalaClaim
+        : null;
       if (!fn) {
         sendResponse({ status: 'unknown-store' });
         return;

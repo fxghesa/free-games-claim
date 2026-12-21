@@ -34,12 +34,13 @@ async function runJob(store) {
   save();
   log('Mulai: ' + store);
   try {
-    const targets = store === 'all' ? ['epic', 'gog', 'steam'] : [store];
+    const targets = store === 'all' ? ['epic', 'gog', 'steam', 'indiegala'] : [store];
     for (const t of targets) {
       try {
         if (t === 'epic') await claimEpicStore();
         else if (t === 'gog') await claimGogStore();
         else if (t === 'steam') await claimSteamStore();
+        else if (t === 'indiegala') await claimIndiegalaStore();
       } catch (e) {
         log(t + ': error ' + (e && e.message ? e.message : e));
       }
@@ -255,5 +256,48 @@ async function claimGogStore() {
       return await sendToTab(tabId, { type: 'fgc', store: 'gog' });
     });
     log('GOG: ' + it.title + ' -> ' + ((out && out.status) || 'no-response'));
+  }
+}
+
+// ---------- IndieGala ----------
+
+const IG_FREEBIES_URL = 'https://freebies.indiegala.com/';
+
+function parseIndiegalaList(html) {
+  const out = [];
+  const parts = String(html || '').split('products-col-inner');
+  const uuidRe = /products\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\//;
+  for (let i = 1; i < parts.length; i += 1) {
+    const blk = parts[i].slice(0, 3000);
+    const hrefM = blk.match(/href="(https:\/\/freebies\.indiegala\.com\/[^"#?]+)"/);
+    const idM = blk.match(uuidRe);
+    if (!hrefM || !idM) continue;
+    const url = hrefM[1].replace(/\/$/, '');
+    const slug = url.split('/').pop();
+    const titleM = blk.match(/class="left product-title"[^>]*>([^<]+)</);
+    out.push({ id: idM[1], slug, title: (titleM ? titleM[1] : slug).trim(), url });
+  }
+  const seen = new Set();
+  return out.filter((x) => (seen.has(x.id) ? false : (seen.add(x.id), true)));
+}
+
+async function indiegalaItems() {
+  const r = await fetch(IG_FREEBIES_URL, { credentials: 'include' });
+  const html = await r.text();
+  return parseIndiegalaList(html);
+}
+
+async function claimIndiegalaStore() {
+  log('IndieGala: ambil daftar freebies...');
+  const items = await indiegalaItems();
+  if (!items.length) {
+    log('IndieGala: tidak ada freebie aktif.');
+    return;
+  }
+  for (const it of items) {
+    const out = await withTab(it.url, async (tabId) => {
+      return await sendToTab(tabId, { type: 'fgc', store: 'indiegala' });
+    });
+    log('IndieGala: ' + it.title + ' -> ' + ((out && out.status) || 'no-response'));
   }
 }
