@@ -130,14 +130,7 @@ async function claimEpicStore() {
     }
     const url = 'https://store.epicgames.com/en-US/p/' + slug;
     const out = await withTab(url, async (tabId) => {
-      const r = await sendToTab(tabId, { type: 'fgc', store: 'epic' });
-      if (r && r.status === 'clicked') {
-        // after clicking Get, wait for the confirm modal and take a second pass
-        await sleep(1500);
-        const r2 = await sendToTab(tabId, { type: 'fgc', store: 'epic' });
-        return r2 || r;
-      }
-      return r;
+      return await sendToTab(tabId, { type: 'fgc', store: 'epic' });
     });
     log('Epic: ' + (e.title || slug) + ' -> ' + ((out && out.status) || 'no-response'));
     if (out && out.status === 'need-login') {
@@ -190,6 +183,9 @@ async function claimSteamStore() {
       return r;
     });
     log('Steam: ' + it.title + ' -> ' + ((out && out.status) || 'no-response'));
+    if (out && out.status === 'needs-base') {
+      log('Steam: ' + it.title + ' requires its base game (not owned); skipped.');
+    }
     if (out && out.status === 'need-login') {
       log('WARNING: Steam: not logged in. Sign in in this browser, then run again.');
       return;

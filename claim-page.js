@@ -7,18 +7,62 @@
   function visible(el) {
     if (!el) return false;
     const r = el.getBoundingClientRect();
-    const st = getComputedStyle(el);
+    const w = (el.ownerDocument && el.ownerDocument.defaultView) || window;
+    const st = w.getComputedStyle(el);
     return r.width > 0 && r.height > 0 && st.visibility !== 'hidden' && st.display !== 'none';
   }
 
-  function findButton(re) {
-    const nodes = document.querySelectorAll('button, a, [role="button"], input[type="submit"], input[type="button"]');
+  // Every same-origin document we can reach: the page itself plus same-origin iframes.
+  function allDocs() {
+    const docs = [document];
+    const seen = new Set(docs);
+    for (let i = 0; i < docs.length; i += 1) {
+      let frames;
+      try {
+        frames = docs[i].querySelectorAll('iframe');
+      } catch (e) {
+        continue;
+      }
+      for (const f of frames) {
+        let d = null;
+        try {
+          d = f.contentDocument;
+        } catch (e) {
+          d = null;
+        }
+        if (d && !seen.has(d)) {
+          seen.add(d);
+          docs.push(d);
+        }
+      }
+    }
+    return docs;
+  }
+
+  function findButtonIn(root, re) {
+    const nodes = root.querySelectorAll('button, a, [role="button"], input[type="submit"], input[type="button"]');
     for (const el of nodes) {
       if (!visible(el)) continue;
       const label = norm(el.innerText || el.value || el.getAttribute('aria-label') || '');
       if (label && re.test(label)) return el;
     }
     return null;
+  }
+
+  function findButton(re) {
+    return findButtonIn(document, re);
+  }
+
+  function findButtonDeep(re) {
+    for (const d of allDocs()) {
+      const el = findButtonIn(d, re);
+      if (el) return el;
+    }
+    return null;
+  }
+
+  function textDeep() {
+    return allDocs().map((d) => (d.body ? d.body.innerText || '' : '')).join('\n');
   }
 
   // True when the page shows a visible "sign in / log in" control (i.e. we are logged out).
@@ -34,7 +78,9 @@
 
   // ---------- Epic ----------
   async function epicClaim() {
-    const body = document.body ? document.body.innerText || '' : '';
+    const doneRe = /thanks for your order|it['’]s all yours|has been added to your library|terima kasih atas pesanan/i;
+    const body = textDeep();
+    if (doneRe.test(body)) return { status: 'claimed' };
     if (/in your library|in library|dimiliki|di pustaka/i.test(body)) return { status: 'already' };
     if (pageNeedsLogin()) return { status: 'need-login' };
 
@@ -42,15 +88,61 @@
     if (!cta) return { status: 'no-button' };
     cta.click();
 
-    for (let i = 0; i < 20; i += 1) {
-      await sleep(400);
-      const confirm = findButton(/^(place order|place your order|pesan sekarang|pesan|konfirmasi|confirm|checkout)$/i);
+    // Epic renders the checkout in a same-origin iframe (src contains /purchase or /checkout),
+    // so look for buttons across the top document and its same-origin frames.
+    const clicked = new Set();
+    for (let i = 0; i < 50; i += 1) {
+      await sleep(500);
+      if (doneRe.test(textDeep())) return { status: 'claimed' };
+
+      // After the confirmation, the main CTA turns into "In Library".
+      if (findButtonDeep(/^(in library|in your library)$/i)) return { status: 'claimed' };
+
+      // "Device not supported" modal -> Continue (safe to re-click whenever it shows)
+      const cont = findButtonDeep(/^continue$/i);
+      if (cont) {
+        cont.click();
+        await sleep(700);
+        continue;
+      }
+
+      // Confirmation / consent labels. Click each label at most once: Epic keeps the
+      // button in the DOM during the modal transition, and re-clicking can cancel the flow.
+      const confirm = findButtonDeep(
+        /^(place order|place your order|add to library|add to my library|i accept|i agree|confirm|konfirmasi)$/i
+      );
       if (confirm) {
-        confirm.click();
-        await sleep(800);
-        return { status: 'confirmed' };
+        const label = norm(confirm.innerText || confirm.value || '').toLowerCase();
+        if (!clicked.has(label)) {
+          clicked.add(label);
+          confirm.click();
+          await sleep(1200);
+        }
       }
     }
+
+    // Debug snapshot: visible buttons/text across all same-origin docs.
+    try {
+      const btns = [];
+      for (const d of allDocs()) {
+        for (const el of d.querySelectorAll('button, a, [role="button"], input[type="submit"], input[type="button"]')) {
+          if (!visible(el)) continue;
+          const t = norm(el.innerText || el.value || el.getAttribute('aria-label') || '');
+          if (t) btns.push(t.slice(0, 60));
+        }
+      }
+      const dlg = document.querySelector('[role="dialog"], [aria-modal="true"]');
+      chrome.storage.local.set({
+        fgc_debug: {
+          url: location.href.slice(0, 200),
+          docs: allDocs().length,
+          btns: [...new Set(btns)].slice(0, 50),
+          dialog: dlg ? norm(dlg.innerText).slice(0, 400) : null,
+          text: textDeep().replace(/\s+/g, ' ').slice(0, 500),
+        },
+      });
+    } catch (e) { /* ignore */ }
+
     return { status: 'clicked' };
   }
 
@@ -107,23 +199,39 @@
 
     const params = new URLSearchParams();
     for (const [k, v] of new FormData(form).entries()) params.append(k, v);
+    const sessionId = params.get('sessionid') || '';
     try {
-      // NB: form.action is shadowed by <input name="action"> on Steam pages;
-      // read the attribute directly and resolve it.
-      const actionAttr = form.getAttribute('action') || '';
-      const actionUrl = new URL(actionAttr, location.href).toString();
-      const res = await fetch(actionUrl, {
+      // Steam's own "Add to Account" AJAX endpoint. Response JSON carries
+      // purchasersultdetail: 9 = already owned, 24 = base game required,
+      // and 401 when not logged in.
+      const ajaxUrl = 'https://store.steampowered.com/freelicense/addfreelicense/' + encodeURIComponent(subid);
+      const res = await fetch(ajaxUrl, {
         method: 'POST',
-        body: params,
         credentials: 'include',
-        redirect: 'follow',
+        headers: { 'content-type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+        body: new URLSearchParams({ ajax: 'true', sessionid: sessionId }),
       });
-      if (!res.ok) return { status: 'http-' + res.status };
-      if (/\/login\b/i.test(res.url || '')) return { status: 'need-login' };
-      await sleep(1200);
-      const after = await steamOwned(appid, subid);
-      if (after && (after.app || after.pkg)) return { status: 'claimed' };
-      return { status: 'submitted' };
+      const txt = await res.text();
+      let detail = null;
+      try {
+        const j = JSON.parse(txt);
+        detail = j.purchaseresultdetail != null ? j.purchaseresultdetail : (j.purchasersultdetail != null ? j.purchasersultdetail : null);
+      } catch (e) { detail = null; }
+      if (detail === 9) return { status: 'already' };
+      if (detail === 24) return { status: 'needs-base' };
+      if (res.status === 401) return { status: 'need-login' };
+      if (res.ok) {
+        await sleep(1200);
+        const after = await steamOwned(appid, subid);
+        if (after && (after.app || after.pkg)) return { status: 'claimed' };
+        return { status: 'submitted' };
+      }
+      try {
+        chrome.storage.local.set({
+          fgc_debug: { steam: true, appid, subid, status: res.status, body: txt.slice(0, 500) },
+        });
+      } catch (e) { /* ignore */ }
+      return { status: 'http-' + res.status + (detail != null ? ':' + detail : '') };
     } catch (e) {
       return { status: 'error', error: String(e) };
     }
