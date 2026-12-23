@@ -45,5 +45,6 @@ Everything runs in your own browser using your existing login sessions. The exte
   `chromium --profile-directory="Profile 1" "chrome-extension://<id>/popup.html?auto=all"`
   The job starts without any clicks.
 - When the job finishes, that tab closes itself. The marker for this is `fgc_last_closed` in `chrome.storage.local`.
+- The last job also writes a structured summary to `chrome.storage.local` key `fgc_result`: `{ finishedAt, store, results: [{ store, title, status }] }`. An external scheduler can read it and retry a store next time when a status is not `claimed`, `already`, or `needs-base`.
 - `popup.html?reload=1` reloads the extension (after changing manifest/background); `popup.html?closepopups=1` closes leftover popup tabs.
 - `popup.html?auto=...` is only for automated triggering; the popup opened from the toolbar icon behaves normally.

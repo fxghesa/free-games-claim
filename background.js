@@ -30,7 +30,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 });
 
 async function runJob(store) {
-  job = { running: true, lines: [] };
+  job = { running: true, lines: [], store };
   save();
   log('Starting: ' + store);
   try {
@@ -49,6 +49,20 @@ async function runJob(store) {
     job.running = false;
     save();
     log('Done.');
+    try {
+      const results = [];
+      for (const line of job.lines) {
+        const m = /^(Epic|Steam|GOG|IndieGala): ([\s\S]+?) -> ([A-Za-z0-9:_-]+)\s*$/.exec(line);
+        if (m) {
+          results.push({
+            store: m[1].toLowerCase(),
+            title: m[2].replace(/\s+/g, ' ').trim(),
+            status: m[3],
+          });
+        }
+      }
+      chrome.storage.local.set({ fgc_result: { finishedAt: Date.now(), store: job.store, results } });
+    } catch (e) { /* ignore */ }
   }
 }
 
