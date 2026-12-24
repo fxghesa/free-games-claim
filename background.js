@@ -127,7 +127,8 @@ function pickEpicSlug(e) {
 async function claimEpicStore() {
   log('Epic: fetching free games...');
   const res = await fetch(
-    'https://store-site-backend-static.ak.epicgames.com/freeGamesPromotions?locale=en-US&country=ID&allowCountries=ID'
+    'https://store-site-backend-static.ak.epicgames.com/freeGamesPromotions?locale=en-US&country=ID&allowCountries=ID&_=' + Date.now(),
+    { cache: 'no-store' }
   );
   const j = await res.json();
   const els = (((j.data || {}).Catalog || {}).searchStore || {}).elements || [];
@@ -144,7 +145,24 @@ async function claimEpicStore() {
     }
     const url = 'https://store.epicgames.com/en-US/p/' + slug;
     const out = await withTab(url, async (tabId) => {
-      return await sendToTab(tabId, { type: 'fgc', store: 'epic' });
+      const r = await sendToTab(tabId, { type: 'fgc', store: 'epic' });
+      if (!r) {
+        try {
+          const t = await chrome.tabs.get(tabId);
+          chrome.storage.local.set({
+            fgc_debug: {
+              epicNoResponse: {
+                url: (t.url || '').slice(0, 200),
+                pendingUrl: (t.pendingUrl || '').slice(0, 200),
+                title: (t.title || '').slice(0, 120),
+                status: t.status,
+              },
+            },
+          });
+          if (/\/id\/login/i.test(t.url || '')) return { status: 'need-login' };
+        } catch (e) { /* ignore */ }
+      }
+      return r;
     });
     log('Epic: ' + (e.title || slug) + ' -> ' + ((out && out.status) || 'no-response'));
     if (out && out.status === 'need-login') {
@@ -174,7 +192,8 @@ function parseSteamResults(html) {
 async function claimSteamStore() {
   log('Steam: looking for free-to-keep (-100%)...');
   const res = await fetch(
-    'https://store.steampowered.com/search/results/?query&start=0&count=50&maxprice=free&specials=1&infinite=1&cc=ID&l=indonesian'
+    'https://store.steampowered.com/search/results/?query&start=0&count=50&maxprice=free&specials=1&infinite=1&cc=ID&l=indonesian&_=' + Date.now(),
+    { cache: 'no-store' }
   );
   const j = await res.json();
   const items = parseSteamResults(j.results_html || '');
@@ -246,7 +265,7 @@ async function gogGiveaways() {
       locale: 'en-US',
       currencyCode: 'USD',
     });
-    const r = await fetch('https://catalog.gog.com/v1/catalog?' + qs.toString());
+    const r = await fetch('https://catalog.gog.com/v1/catalog?' + qs.toString() + '&_=' + Date.now(), { cache: 'no-store' });
     const j = await r.json();
     for (const p of j.products || []) {
       const pr = p.price || {};
@@ -304,7 +323,7 @@ function parseIndiegalaList(html) {
 }
 
 async function indiegalaItems() {
-  const r = await fetch(IG_FREEBIES_URL, { credentials: 'include' });
+  const r = await fetch(IG_FREEBIES_URL + '?_=' + Date.now(), { credentials: 'include', cache: 'no-store' });
   const html = await r.text();
   return parseIndiegalaList(html);
 }
