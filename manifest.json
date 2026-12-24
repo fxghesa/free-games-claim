@@ -7,6 +7,7 @@
   "host_permissions": [
     "https://store.epicgames.com/*",
     "https://store-site-backend-static.ak.epicgames.com/*",
+    "https://www.epicgames.com/id/login/*",
     "https://www.gog.com/*",
     "https://catalog.gog.com/*",
     "https://store.steampowered.com/*",
@@ -19,6 +20,7 @@
     {
       "matches": [
         "https://store.epicgames.com/*",
+        "https://www.epicgames.com/id/login/*",
         "https://www.gog.com/*",
         "https://store.steampowered.com/*",
         "https://freebies.indiegala.com/*"

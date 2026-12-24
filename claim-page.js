@@ -71,13 +71,55 @@
     for (const el of nodes) {
       if (!visible(el)) continue;
       const label = norm(el.innerText || el.value || el.getAttribute('aria-label') || '');
-      if (/^(sign in|sign-in|log in|login|masuk|masuk ke akun)$/i.test(label)) return true;
+      if (/^(sign in|sign-in|log in|login|masuk|masuk ke akun)$/i.test(label)) {
+        try {
+          chrome.storage.local.set({
+            fgc_debug: {
+              loginMatch: {
+                url: location.href.slice(0, 200),
+                label: label.slice(0, 60),
+                text: norm(document.body ? document.body.innerText : '').slice(0, 300),
+              },
+            },
+          });
+        } catch (e) { /* ignore */ }
+        return true;
+      }
     }
     return false;
   }
 
   // ---------- Epic ----------
   async function epicClaim() {
+    // Epic's "continue as" account picker after a half-finished sign-in:
+    // GET -> store redirects to /id/login/switch-account with one tile per saved account.
+    // Click the tile only when there is exactly one (never guess between accounts).
+    if (/\/id\/login\//i.test(location.pathname)) {
+      let n = 0;
+      for (let i = 0; i < 20; i += 1) {
+        const tiles = [...document.querySelectorAll('[id^="account-"]')].filter(visible);
+        n = tiles.length;
+        if (n === 1) {
+          tiles[0].click();
+          return { status: 'login-continue' };
+        }
+        if (n > 1) break;
+        await sleep(500);
+      }
+      try {
+        chrome.storage.local.set({
+          fgc_debug: {
+            authPage: {
+              url: location.href.slice(0, 200),
+              tiles: n,
+              text: norm(document.body ? document.body.innerText : '').slice(0, 400),
+            },
+          },
+        });
+      } catch (e) { /* ignore */ }
+      return { status: 'need-login' };
+    }
+
     const doneRe = /thanks for your order|it['’]s all yours|has been added to your library|terima kasih atas pesanan/i;
     const body = textDeep();
     if (doneRe.test(body)) return { status: 'claimed' };

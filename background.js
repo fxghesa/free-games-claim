@@ -145,8 +145,14 @@ async function claimEpicStore() {
     }
     const url = 'https://store.epicgames.com/en-US/p/' + slug;
     const out = await withTab(url, async (tabId) => {
-      const r = await sendToTab(tabId, { type: 'fgc', store: 'epic' });
-      if (!r) {
+      for (let round = 0; round < 3; round += 1) {
+        const r = await sendToTab(tabId, { type: 'fgc', store: 'epic' });
+        if (r && r.status === 'login-continue') {
+          log('Epic: picking the saved account on the sign-in page...');
+          await sleep(8000);
+          continue;
+        }
+        if (r) return r;
         try {
           const t = await chrome.tabs.get(tabId);
           chrome.storage.local.set({
@@ -159,10 +165,26 @@ async function claimEpicStore() {
               },
             },
           });
-          if (/\/id\/login/i.test(t.url || '')) return { status: 'need-login' };
+          if (/\/id\/login/i.test(t.url || '')) {
+            try {
+              const [res] = await chrome.scripting.executeScript({
+                target: { tabId },
+                func: () => ({
+                  url: location.href.slice(0, 200),
+                  tiles: document.querySelectorAll('[id^="account-"]').length,
+                  text: (document.body ? document.body.innerText : '').replace(/\s+/g, ' ').slice(0, 400),
+                }),
+              });
+              chrome.storage.local.set({ fgc_debug: { authPage2: res && res.result } });
+            } catch (e) {
+              chrome.storage.local.set({ fgc_debug: { authPage2err: String(e) } });
+            }
+            return { status: 'need-login' };
+          }
         } catch (e) { /* ignore */ }
+        return null;
       }
-      return r;
+      return { status: 'need-login' };
     });
     log('Epic: ' + (e.title || slug) + ' -> ' + ((out && out.status) || 'no-response'));
     if (out && out.status === 'need-login') {
