@@ -101,6 +101,9 @@
         n = tiles.length;
         if (n === 1) {
           tiles[0].click();
+          try {
+            chrome.storage.local.set({ fgc_debug: { epicTileClick: { n, href: location.href.slice(0, 160), at: Date.now() } } });
+          } catch (e) { /* ignore */ }
           return { status: 'login-continue' };
         }
         if (n > 1) break;

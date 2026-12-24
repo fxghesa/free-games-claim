@@ -150,6 +150,10 @@ async function claimEpicStore() {
         if (r && r.status === 'login-continue') {
           log('Epic: picking the saved account on the sign-in page...');
           await sleep(8000);
+          try {
+            const t = await chrome.tabs.get(tabId);
+            chrome.storage.local.set({ fgc_debug: { epicAfterPick: { url: (t.url || '').slice(0, 200), status: t.status } } });
+          } catch (e) { /* ignore */ }
           continue;
         }
         if (r) return r;
@@ -172,6 +176,7 @@ async function claimEpicStore() {
                 func: () => ({
                   url: location.href.slice(0, 200),
                   tiles: document.querySelectorAll('[id^="account-"]').length,
+                  hasFgc: !!(window.__fgc),
                   text: (document.body ? document.body.innerText : '').replace(/\s+/g, ' ').slice(0, 400),
                 }),
               });
